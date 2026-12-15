@@ -11,6 +11,7 @@ public class osgNativeLib {
     * @param height the current view height
     */
     public static native void 		init(int width, int height);
+    public static native void resize(int width, int height);
     public static native void 		step();
     public static native void		clearContents();
     public static native void 		mouseButtonPressEvent(float x,float y, int button);

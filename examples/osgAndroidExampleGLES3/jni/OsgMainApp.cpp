@@ -132,6 +132,13 @@ void OsgMainApp::initOsgWindow(int x,int y,int width,int height){
     _initialized = true;
 
 }
+void OsgMainApp::resizeOsgWindow(int width, int height)
+{
+    if (!_viewer || width <= 0 || height <= 0) return;
+    osg::GraphicsContext* gc = _viewer->getCamera()->getGraphicsContext();
+    if (gc) gc->resized(0, 0, width, height);
+    _viewer->getEventQueue()->windowResize(0, 0, width, height);
+}
 //Draw
 void OsgMainApp::draw(){
     //Every load o remove has to be done before any drawing

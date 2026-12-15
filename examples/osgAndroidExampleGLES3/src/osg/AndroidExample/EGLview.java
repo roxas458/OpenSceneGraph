@@ -313,6 +313,7 @@ public class EGLview extends GLSurfaceView {
 	
 	private static class Renderer implements GLSurfaceView.Renderer {
 	    private boolean ready;
+	    private boolean newContext = true;
 
 	    public void onDrawFrame(GL10 gl) {
 	        if (ready) osgNativeLib.step();
@@ -321,13 +322,18 @@ public class EGLview extends GLSurfaceView {
 	    public void onSurfaceChanged(GL10 gl, int width, int height) {
 	        ready = false;
 	        if (width <= 0 || height <= 0) return;
-	        osgNativeLib.init(width, height);
+	        if (newContext) {
+	            osgNativeLib.init(width, height);
+	            newContext = false;
+	        } else {
+	            osgNativeLib.resize(width, height);
+	        }
 	        ready = true;
 	    }
 	
 	    public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-	        // Do nothing
-	        	ready = false;
+	        newContext = true;
+	        ready = false;
 	        android.opengl.GLES30.glEnable(android.opengl.GLES30.GL_DEPTH_TEST);
 	        }
 	    }

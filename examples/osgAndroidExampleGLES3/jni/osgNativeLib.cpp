@@ -10,6 +10,7 @@ OsgMainApp mainApp;
 
 extern "C" {
     JNIEXPORT void JNICALL Java_osg_AndroidExample_osgNativeLib_init(JNIEnv * env, jobject obj, jint width, jint height);
+    JNIEXPORT void JNICALL Java_osg_AndroidExample_osgNativeLib_resize(JNIEnv * env, jobject obj, jint width, jint height);
     JNIEXPORT void JNICALL Java_osg_AndroidExample_osgNativeLib_step(JNIEnv * env, jobject obj);
     JNIEXPORT void JNICALL Java_osg_AndroidExample_osgNativeLib_clearContents(JNIEnv * env, jobject obj);
     JNIEXPORT void JNICALL Java_osg_AndroidExample_osgNativeLib_mouseButtonPressEvent(JNIEnv * env, jobject obj, jfloat x, jfloat y, jint button);
@@ -26,6 +27,9 @@ extern "C" {
 
 JNIEXPORT void JNICALL Java_osg_AndroidExample_osgNativeLib_init(JNIEnv * env, jobject obj, jint width, jint height){
     mainApp.initOsgWindow(0,0,width,height);
+}
+JNIEXPORT void JNICALL Java_osg_AndroidExample_osgNativeLib_resize(JNIEnv * env, jobject obj, jint width, jint height){
+    mainApp.resizeOsgWindow(width,height);
 }
 JNIEXPORT void JNICALL Java_osg_AndroidExample_osgNativeLib_step(JNIEnv * env, jobject obj){
     mainApp.draw();

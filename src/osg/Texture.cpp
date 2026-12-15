@@ -447,7 +447,7 @@ void Texture::TextureProfile::computeSize()
         total += ceil(double(width) * height * depth * numBitsPerTexel / 8.0);
         if (total >= limit) { _size = static_cast<unsigned int>(limit); return; }
         width = std::max(1, width / 2);
-        if (_target != GL_TEXTURE_1D_ARRAY) height = std::max(1, height / 2);
+        height = std::max(1, height / 2);
         if (_target == GL_TEXTURE_3D) depth = std::max(1, depth / 2);
     }
     _size = static_cast<unsigned int>(total);
@@ -886,7 +886,17 @@ osg::ref_ptr<Texture::TextureObject> TextureObjectSet::takeOrGenerate(Texture* t
 
     //
     // no TextureObjects available to recycle so have to create one from scratch
-    //
+    // Reclaim unused textures from other profiles before growing a bounded pool.
+    const unsigned int budget = _parent->getMaxTexturePoolSize();
+    const unsigned int used = _parent->getCurrTexturePoolSize();
+    if (budget && !_parent->hasSpace(_profile._size))
+    {
+        const unsigned int freeBytes = used < budget ? budget - used : 0;
+        const unsigned int excess = used > budget ? used - budget : 0;
+        const unsigned int needed = _profile._size - freeBytes;
+        const unsigned int limit = (std::numeric_limits<unsigned int>::max)();
+        _parent->makeSpace(needed > limit - excess ? limit : needed + excess);
+    }
     GLuint id;
     glGenTextures( 1L, &id );
 

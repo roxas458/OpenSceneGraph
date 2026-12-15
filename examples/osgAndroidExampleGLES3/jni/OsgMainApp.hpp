@@ -166,6 +166,7 @@ public:
 
     //Initialization function
     void initOsgWindow(int x,int y,int width,int height);
+    void resizeOsgWindow(int width, int height);
     //Draw
     void draw();
     //Events
