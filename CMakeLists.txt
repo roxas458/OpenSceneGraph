@@ -675,27 +675,16 @@ ELSE()
 ENDIF()
 
 IF(ANDROID)
-    IF(OSG_GLES1_AVAILABLE)
-        FIND_PATH(OPENGL_INCLUDE_DIR GLES/gl.h
-              PATHS
-              ${ANDROID_SYSROOT}/usr/include)
-        FIND_LIBRARY(OPENGL_gl_LIBRARY  GLESv1_CM
-                 PATHS
-                     ${ANDROID_SYSROOT}/usr/lib)
+    # Prefer the highest requested GLES API; use the NDK toolchain search roots.
+    IF(OSG_GLES3_AVAILABLE)
+        FIND_PATH(OPENGL_INCLUDE_DIR GLES3/gl3.h)
+        FIND_LIBRARY(OPENGL_gl_LIBRARY GLESv3)
     ELSEIF(OSG_GLES2_AVAILABLE)
-        FIND_PATH(OPENGL_INCLUDE_DIR GLES2/gl2.h
-              PATHS
-              ${ANDROID_SYSROOT}/usr/include)
-        FIND_LIBRARY(OPENGL_gl_LIBRARY  GLESv2
-                 PATHS
-                     ${ANDROID_SYSROOT}/usr/lib)
-    ELSEIF(OSG_GLES3_AVAILABLE)
-        FIND_PATH(OPENGL_INCLUDE_DIR GLES3/gl3.h
-              PATHS
-              ${ANDROID_SYSROOT}/usr/include)
-        FIND_LIBRARY(OPENGL_gl_LIBRARY  GLESv3
-                 PATHS
-                     ${ANDROID_SYSROOT}/usr/lib)
+        FIND_PATH(OPENGL_INCLUDE_DIR GLES2/gl2.h)
+        FIND_LIBRARY(OPENGL_gl_LIBRARY GLESv2)
+    ELSEIF(OSG_GLES1_AVAILABLE)
+        FIND_PATH(OPENGL_INCLUDE_DIR GLES/gl.h)
+        FIND_LIBRARY(OPENGL_gl_LIBRARY GLESv1_CM)
     ENDIF()
 ENDIF()
 

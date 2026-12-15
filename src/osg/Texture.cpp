@@ -589,7 +589,11 @@ void TextureObjectSet::deleteAllTextureObjects()
 
 void TextureObjectSet::discardAllTextureObjects()
 {
-    // OSG_NOTICE<<"TextureObjectSet::discardAllTextureObjects()."<<std::endl;
+    // The owner must stop rendering before discarding a lost context.
+    // Pending orphans are still counted in the active list until drained.
+    OpenThreads::ScopedLock<OpenThreads::Mutex> lock(_mutex);
+    const unsigned int numOrphaned = _orphanedTextureObjects.size();
+    const unsigned int numActive = _numOfTextureObjects - numOrphaned;
 
     Texture::TextureObject* to = _head;
     while(to!=0)
@@ -618,7 +622,8 @@ void TextureObjectSet::discardAllTextureObjects()
 
     // update the TextureObjectManager's running total of current pool size
     _parent->getCurrTexturePoolSize() -= numDeleted*_profile._size;
-    _parent->getNumberOrphanedTextureObjects() -= numDeleted;
+    _parent->getNumberActiveTextureObjects() -= numActive;
+    _parent->getNumberOrphanedTextureObjects() -= numOrphaned;
     _parent->getNumberDeleted() += numDeleted;
 }
 

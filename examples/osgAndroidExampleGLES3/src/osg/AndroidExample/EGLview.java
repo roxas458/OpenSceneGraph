@@ -91,6 +91,7 @@ public class EGLview extends GLSurfaceView {
 	                         new ConfigChooser(5, 6, 5, 0, depth, stencil) );
 	
 	    /* Set the renderer responsible for frame rendering */
+	    setPreserveEGLContextOnPause(true);
 	    setRenderer(new Renderer());
 	}
 	
@@ -311,17 +312,23 @@ public class EGLview extends GLSurfaceView {
 	}
 	
 	private static class Renderer implements GLSurfaceView.Renderer {
+	    private boolean ready;
+
 	    public void onDrawFrame(GL10 gl) {
-	        osgNativeLib.step();
+	        if (ready) osgNativeLib.step();
 	    }
 	
 	    public void onSurfaceChanged(GL10 gl, int width, int height) {
+	        ready = false;
+	        if (width <= 0 || height <= 0) return;
 	        osgNativeLib.init(width, height);
+	        ready = true;
 	    }
 	
 	    public void onSurfaceCreated(GL10 gl, EGLConfig config) {
 	        // Do nothing
-	        	gl.glEnable(GL10.GL_DEPTH_TEST);
+	        	ready = false;
+	        android.opengl.GLES30.glEnable(android.opengl.GLES30.GL_DEPTH_TEST);
 	        }
 	    }
 		    

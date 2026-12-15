@@ -364,28 +364,33 @@ typedef std::map<void*, unsigned int> TouchPointsIdMapping;
 
 - (BOOL)createFramebuffer {
 
-    _msaaFramebuffer = _msaaRenderBuffer = 0;
+    if (!_win || !_context || [EAGLContext currentContext] != _context) return NO;
 
     glGenFramebuffersOES(1, &_viewFramebuffer);
     glGenRenderbuffersOES(1, &_viewRenderbuffer);
 
-    // set the default id for osg to switch back after using fbos.
-    _win->setDefaultFboId(_viewFramebuffer);
-
     glBindFramebufferOES(GL_FRAMEBUFFER_OES, _viewFramebuffer);
     glBindRenderbufferOES(GL_RENDERBUFFER_OES, _viewRenderbuffer);
 
-    if ([NSThread isMainThread])
-        [_context renderbufferStorage:GL_RENDERBUFFER_OES fromDrawable:(CAEAGLLayer*)self.layer];
-    else
-        dispatch_sync(dispatch_get_main_queue(), ^{
-            [_context renderbufferStorage:GL_RENDERBUFFER_OES fromDrawable:(CAEAGLLayer*)self.layer];
-        });
+    __block CAEAGLLayer* drawable = nil;
+    processInMainThread(^{ drawable = (CAEAGLLayer*)self.layer; });
+    // Allocate storage on the thread where the EAGL context is current.
+    if (![_context renderbufferStorage:GL_RENDERBUFFER_OES fromDrawable:drawable])
+    {
+        [self destroyFramebuffer];
+        return NO;
+    }
 
     glFramebufferRenderbufferOES(GL_FRAMEBUFFER_OES, GL_COLOR_ATTACHMENT0_OES, GL_RENDERBUFFER_OES, _viewRenderbuffer);
 
     glGetRenderbufferParameterivOES(GL_RENDERBUFFER_OES, GL_RENDERBUFFER_WIDTH_OES, &_backingWidth);
     glGetRenderbufferParameterivOES(GL_RENDERBUFFER_OES, GL_RENDERBUFFER_HEIGHT_OES, &_backingHeight);
+
+    if (_backingWidth <= 0 || _backingHeight <= 0)
+    {
+        [self destroyFramebuffer];
+        return NO;
+    }
 
     osg::notify(osg::DEBUG_INFO) << "GraphicsWindowIOS::createFramebuffer INFO: Created GL RenderBuffer of size " << _backingWidth << ", " << _backingHeight << " ." << std::endl;
 
@@ -449,6 +454,13 @@ typedef std::map<void*, unsigned int> TouchPointsIdMapping;
     }
 #endif
 
+    // Check the drawable framebuffer independently of the optional MSAA target.
+    if (glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES) != GL_FRAMEBUFFER_COMPLETE_OES)
+    {
+        [self destroyFramebuffer];
+        return NO;
+    }
+
     //MSAA only available for >= 4.0 sdk
 
 #if defined(__IPHONE_4_0) && (__IPHONE_OS_VERSION_MIN_REQUIRED >= __IPHONE_4_0)
@@ -457,8 +469,6 @@ typedef std::map<void*, unsigned int> TouchPointsIdMapping;
     {
         glGenFramebuffersOES(1, &_msaaFramebuffer);
         glGenRenderbuffersOES(1, &_msaaRenderBuffer);
-
-        _win->setDefaultFboId(_msaaFramebuffer);
 
         glBindFramebufferOES(GL_FRAMEBUFFER_OES, _msaaFramebuffer);
         glBindRenderbufferOES(GL_RENDERBUFFER_OES, _msaaRenderBuffer);
@@ -493,14 +503,21 @@ typedef std::map<void*, unsigned int> TouchPointsIdMapping;
     if(glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES) != GL_FRAMEBUFFER_COMPLETE_OES) {
         OSG_FATAL << "GraphicsWindowIOS::createFramebuffer ERROR: Failed to create a GL RenderBuffer, glCheckFramebufferStatusOES returned '"
                   << glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES) << "'." << std::endl;
+        [self destroyFramebuffer];
         return NO;
     }
 
+    _win->setDefaultFboId(_msaaFramebuffer ? _msaaFramebuffer : _viewFramebuffer);
+    [self bindFrameBuffer];
     return YES;
 }
 
 
 - (void)destroyFramebuffer {
+
+    if (!_context || [EAGLContext currentContext] != _context) return;
+    if (_win) _win->setDefaultFboId(0);
+    _backingWidth = _backingHeight = 0;
 
     if(_viewFramebuffer)
     {
@@ -544,6 +561,7 @@ typedef std::map<void*, unsigned int> TouchPointsIdMapping;
 //
 - (void)swapBuffers {
 
+    if (!_context || [EAGLContext currentContext] != _context || !_viewFramebuffer || !_viewRenderbuffer) return;
 
 #if defined(__IPHONE_4_0) && (__IPHONE_OS_VERSION_MIN_REQUIRED >= __IPHONE_4_0)
     if (_msaaFramebuffer) {
@@ -1062,8 +1080,14 @@ void GraphicsWindowIOS::closeImplementation()
 
     if (_view)
     {
+        EAGLContext* previous = [[EAGLContext currentContext] retain];
+        if (_context && [EAGLContext setCurrentContext:_context])
+        {
+            [_view destroyFramebuffer];
+            [EAGLContext setCurrentContext:(previous == _context ? nil : previous)];
+        }
+        [previous release];
         [_view setOpenGLContext: NULL];
-        [_context release];
         [_view setGraphicsWindow: NULL];
         [_view removeFromSuperview];
     }
@@ -1083,7 +1107,9 @@ void GraphicsWindowIOS::closeImplementation()
 
     _window = NULL;
     _view = NULL;
+    [_context release];
     _context = NULL;
+    setDefaultFboId(0);
 }
 
 
@@ -1095,8 +1121,9 @@ void GraphicsWindowIOS::runOperations()
 {
     if (_updateContext)
     {
+        if (!_view || !_context || [EAGLContext currentContext] != _context) return;
         [_view destroyFramebuffer];
-        [_view createFramebuffer];
+        if (![_view createFramebuffer]) return;
 
         _updateContext = false;
     }
@@ -1201,6 +1228,8 @@ void GraphicsWindowIOS::raiseWindow()
 
 void GraphicsWindowIOS::resizedImplementation(int x, int y, int width, int height)
 {
+    // UIKit can report a temporarily empty drawable while transitioning.
+    if (width <= 0 || height <= 0) return;
     GraphicsContext::resizedImplementation(x, y, width, height);
 
     _updateContext = true;
