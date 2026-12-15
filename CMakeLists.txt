@@ -66,12 +66,26 @@ ELSEIF(APPLE)
     IF(OSG_BUILD_PLATFORM_IPHONE)
 
         # set sdk and min versions
-        SET (IPHONE_SDKVER "10.2" CACHE STRING "IOS SDK-Version")
+        SET (IPHONE_SDKVER "" CACHE STRING "iOS SDK version; empty selects the active Xcode SDK")
         SET (IPHONE_VERSION_MIN "7.0" CACHE STRING "IOS minimum os version, use 7.0 or greater to get 64bit support")
 
         # get full path to sdk from requested versions
         SET (IPHONE_DEVROOT "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer")
-        SET (IPHONE_SDKROOT "${IPHONE_DEVROOT}/SDKs/iPhoneOS${IPHONE_SDKVER}.sdk")
+        IF(NOT IPHONE_SDKROOT)
+            IF(IPHONE_SDKVER)
+                SET(_OSG_IOS_SDK "iphoneos${IPHONE_SDKVER}")
+            ELSE()
+                SET(_OSG_IOS_SDK "iphoneos")
+            ENDIF()
+            EXECUTE_PROCESS(COMMAND xcrun --sdk "${_OSG_IOS_SDK}" --show-sdk-path
+                RESULT_VARIABLE _OSG_IOS_SDK_RESULT
+                OUTPUT_VARIABLE IPHONE_SDKROOT
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+            IF(NOT "${_OSG_IOS_SDK_RESULT}" STREQUAL "0" OR NOT IS_DIRECTORY "${IPHONE_SDKROOT}")
+                MESSAGE(FATAL_ERROR "Could not locate the iOS SDK; select Xcode or set IPHONE_SDKROOT explicitly.")
+            ENDIF()
+        ENDIF()
+        SET(OSG_WINDOWING_SYSTEM "IOS" CACHE STRING "Windowing system type for iOS")
 
         # optionally enable bitcode for the build
         SET (IPHONE_ENABLE_BITCODE "NO" CACHE STRING "IOS Enable Bitcode")
@@ -517,15 +531,14 @@ ELSE()
     OPTION(OSG_GLES1_AVAILABLE "Set to OFF to disable use of OpenGL ES 1.x functions library." OFF )
 ENDIF()
 
-IF ((OPENGL_PROFILE STREQUAL "GLES2"))
+IF (OPENGL_PROFILE STREQUAL "GLES2" OR OPENGL_PROFILE STREQUAL "GLES2+GLES3")
     OPTION(OSG_GLES2_AVAILABLE "Set to OFF to disable use of OpenGL ES 2.x functions library." ON )
-ELSEIF ((OPENGL_PROFILE STREQUAL "GLES3"))
-    OPTION(OSG_GLES3_AVAILABLE "Set to OFF to disable use of OpenGL ES 3.x functions library." ON )
-ELSEIF ((OPENGL_PROFILE STREQUAL "GLES2+GLES3"))
-    OPTION(OSG_GLES2_AVAILABLE "Set to OFF to disable use of OpenGL ES 2.x functions library." ON )
-    OPTION(OSG_GLES3_AVAILABLE "Set to OFF to disable use of OpenGL ES 3.x functions library." ON )
 ELSE()
     OPTION(OSG_GLES2_AVAILABLE "Set to OFF to disable use of OpenGL ES 2.x functions library." OFF )
+ENDIF()
+IF (OPENGL_PROFILE STREQUAL "GLES3" OR OPENGL_PROFILE STREQUAL "GLES2+GLES3")
+    OPTION(OSG_GLES3_AVAILABLE "Set to OFF to disable use of OpenGL ES 3.x functions library." ON )
+ELSE()
     OPTION(OSG_GLES3_AVAILABLE "Set to OFF to disable use of OpenGL ES 3.x functions library." OFF )
 ENDIF()
 

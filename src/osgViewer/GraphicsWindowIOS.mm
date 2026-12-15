@@ -264,7 +264,8 @@ typedef std::map<void*, unsigned int> TouchPointsIdMapping;
 -(void) setGraphicsWindow: (osgViewer::GraphicsWindowIOS*) win
 {
     _win = win;
-    _touchPointsIdMapping = new TouchPointsIdMapping();
+    delete _touchPointsIdMapping;
+    _touchPointsIdMapping = win ? new TouchPointsIdMapping() : NULL;
     _lastTouchPointId = 0;
 }
 
@@ -554,7 +555,7 @@ typedef std::map<void*, unsigned int> TouchPointsIdMapping;
         if ([_context API] == kEAGLRenderingAPIOpenGLES3) {
             glBlitFramebuffer(0, 0, _backingWidth, _backingHeight,
                               0, 0, _backingWidth, _backingHeight,
-                              GL_COLOR_BUFFER_BIT, GL_LINEAR);
+                              GL_COLOR_BUFFER_BIT, GL_NEAREST);
         }
 #   if OSG_GLES2_FEATURES
         else
@@ -1063,8 +1064,8 @@ void GraphicsWindowIOS::closeImplementation()
     {
         [_view setOpenGLContext: NULL];
         [_context release];
-        [_view removeFromSuperview];
         [_view setGraphicsWindow: NULL];
+        [_view removeFromSuperview];
     }
 
     if (_viewController)
@@ -1105,13 +1106,8 @@ void GraphicsWindowIOS::runOperations()
 
 bool GraphicsWindowIOS::makeCurrentImplementation()
 {
-    //bind the context
-    [EAGLContext setCurrentContext:_context];
-
-    //i think we also want to bind the frame buffer here
-//    [_view bindFrameBuffer];
-
-    return true;
+    // Do not report success when the native context is missing or cannot be bound.
+    return _context && [EAGLContext setCurrentContext:_context];
 }
 
 

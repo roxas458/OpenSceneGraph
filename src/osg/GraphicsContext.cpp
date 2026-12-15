@@ -526,12 +526,11 @@ void GraphicsContext::close(bool callCloseImplementation)
 
 bool GraphicsContext::makeCurrent()
 {
-    _threadOfLastMakeCurrent = OpenThreads::Thread::CurrentThreadId();
-
     bool result = makeCurrentImplementation();
 
     if (result)
     {
+        _threadOfLastMakeCurrent = OpenThreads::Thread::CurrentThreadId();
         // initialize extension process, not only initializes on first
         // call, will be a non-op on subsequent calls.
         getState()->initializeExtensionProcs();
@@ -577,9 +576,8 @@ void GraphicsContext::swapBuffers()
     {
         _graphicsThread->add(new SwapBuffersOperation);
     }
-    else
+    else if (makeCurrent())
     {
-        makeCurrent();
         swapBuffersCallbackOrImplementation();
         clear();
     }
