@@ -25,6 +25,7 @@
 
 #include <OpenThreads/ScopedLock>
 #include <OpenThreads/Mutex>
+#include <limits>
 
 #ifndef GL_TEXTURE_WRAP_R
 #define GL_TEXTURE_WRAP_R                 0x8072
@@ -415,28 +416,41 @@ void Texture::TextureProfile::computeSize()
         case GL_COMPRESSED_SRGB8_ALPHA8_ASTC_12x12_KHR:
         {
             _size = 0;
+            if (_width <= 0 || _height <= 0 || _depth <= 0) return;
+            GLsizei width = _width, height = _height;
+            const unsigned int limit = (std::numeric_limits<unsigned int>::max)();
             for (int i = 0; i < std::max(_numMipmapLevels, 1); ++i)
             {
                 GLint blockSize;
-                GLint size;
-                getCompressedSize(_internalFormat, _width/(1 << i), _height/(1 << i), _depth, blockSize, size);
-                _size += size;
+                GLint size = 0;
+                getCompressedSize(_internalFormat, width, height, _depth, blockSize, size);
+                if (size < 0 || static_cast<unsigned int>(size) > limit - _size)
+                {
+                    _size = limit;
+                    break;
+                }
+                _size += static_cast<unsigned int>(size);
+                width = std::max(1, width / 2);
+                height = std::max(1, height / 2);
             }
             return;
         }
     }
 
-    _size = (unsigned int)(ceil(double(_width * _height * _depth * numBitsPerTexel)/8.0));
-
-    if (_numMipmapLevels>1)
+    _size = 0;
+    if (_width <= 0 || _height <= 0 || _depth <= 0) return;
+    const double limit = (std::numeric_limits<unsigned int>::max)();
+    double total = 0.0;
+    GLsizei width = _width, height = _height, depth = _depth;
+    for (GLint level = 0; level < std::max(_numMipmapLevels, 1); ++level)
     {
-        unsigned int mipmapSize = _size / 4;
-        for(GLint i=0; i<_numMipmapLevels && mipmapSize!=0; ++i)
-        {
-            _size += mipmapSize;
-            mipmapSize /= 4;
-        }
+        total += ceil(double(width) * height * depth * numBitsPerTexel / 8.0);
+        if (total >= limit) { _size = static_cast<unsigned int>(limit); return; }
+        width = std::max(1, width / 2);
+        if (_target != GL_TEXTURE_1D_ARRAY) height = std::max(1, height / 2);
+        if (_target == GL_TEXTURE_3D) depth = std::max(1, depth / 2);
     }
+    _size = static_cast<unsigned int>(total);
 
     // OSG_NOTICE<<"TO ("<<_width<<", "<<_height<<", "<<_depth<<") size="<<_size<<" numBitsPerTexel="<<numBitsPerTexel<<std::endl;
 }
@@ -771,14 +785,20 @@ bool TextureObjectSet::makeSpace(unsigned int& size)
         }
     }
 
-    if (!_orphanedTextureObjects.empty())
+    // Reclaim only as many orphaned objects as needed, retaining the rest for reuse.
+    unsigned int numDeleted = 0;
+    while (size > 0 && _profile._size > 0 && !_orphanedTextureObjects.empty())
     {
-        unsigned int sizeAvailable = _orphanedTextureObjects.size() * _profile._size;
-        if (size>sizeAvailable) size -= sizeAvailable;
-        else size = 0;
-
-        flushAllDeletedTextureObjects();
+        GLuint id = _orphanedTextureObjects.front()->id();
+        glDeleteTextures(1, &id);
+        _orphanedTextureObjects.pop_front();
+        size = size > _profile._size ? size - _profile._size : 0;
+        ++numDeleted;
     }
+    _numOfTextureObjects -= numDeleted;
+    _parent->getCurrTexturePoolSize() -= numDeleted * _profile._size;
+    _parent->getNumberOrphanedTextureObjects() -= numDeleted;
+    _parent->getNumberDeleted() += numDeleted;
 
     return size==0;
 }
@@ -836,6 +856,12 @@ osg::ref_ptr<Texture::TextureObject> TextureObjectSet::takeOrGenerate(Texture* t
 
         OpenThreads::ScopedLock<OpenThreads::Mutex> lock(_mutex);
 
+        // A producer may have orphaned the head since the initial check.
+        if (!_pendingOrphanedTextureObjects.empty())
+        {
+            handlePendingOrphandedTextureObjects();
+            return takeFromOrphans(texture);
+        }
         ref_ptr<Texture::TextureObject> to = _head;
 
         ref_ptr<Texture> original_texture = to->getTexture();
@@ -2281,8 +2307,7 @@ void Texture::computeRequiredTextureDimensions(State& state, const osg::Image& i
     }
     else
     {
-        numMipmapLevels = 1;
-        for(int s=1; s<width || s<height; s <<= 1, ++numMipmapLevels) {}
+        numMipmapLevels = Image::computeNumberOfMipmapLevels(std::max(1, width), std::max(1, height), 1);
     }
 
     // OSG_NOTICE<<"Texture::computeRequiredTextureDimensions() image.s() "<<image.s()<<" image.t()="<<image.t()<<" width="<<width<<" height="<<height<<" numMipmapLevels="<<numMipmapLevels<<std::endl;

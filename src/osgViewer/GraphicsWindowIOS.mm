@@ -1119,13 +1119,16 @@ void GraphicsWindowIOS::closeImplementation()
 
 void GraphicsWindowIOS::runOperations()
 {
-    if (_updateContext)
+    if (!_view || !_context || [EAGLContext currentContext] != _context) return;
+    // Consume the resize request before allocation so a concurrent resize is not lost.
+    if (_updateContext.exchange(false))
     {
-        if (!_view || !_context || [EAGLContext currentContext] != _context) return;
         [_view destroyFramebuffer];
-        if (![_view createFramebuffer]) return;
-
-        _updateContext = false;
+        if (![_view createFramebuffer])
+        {
+            _updateContext.store(true);
+            return;
+        }
     }
 
     GraphicsContext::runOperations();
@@ -1145,7 +1148,7 @@ bool GraphicsWindowIOS::makeCurrentImplementation()
 bool GraphicsWindowIOS::releaseContextImplementation()
 {
     if ([EAGLContext currentContext] == _context) {
-        [EAGLContext setCurrentContext:nil];
+        return [EAGLContext setCurrentContext:nil];
     }
     return true;
 }

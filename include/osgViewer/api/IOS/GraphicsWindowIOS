@@ -40,6 +40,7 @@ class UIViewController;
 #endif
 
 #include <osgViewer/GraphicsWindow>
+#include <atomic>
 
 // Do not include any cocoa-header here, because this will pollute the name-space and causes compile errors
 
@@ -225,7 +226,7 @@ class GraphicsWindowIOS : public osgViewer::GraphicsWindow
         GraphicsWindowIOSGLView*           _view;
         GraphicsWindowIOSGLViewController* _viewController;
         EAGLContext*                       _context;
-        bool                               _updateContext;
+        std::atomic<bool>                  _updateContext;
         
         bool                               _ownsWindow;
 

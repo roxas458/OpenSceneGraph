@@ -106,7 +106,7 @@ static const char gVertexShader[] =
     "                      inout vec4 specular)                             \n"
     "{                                                                      \n"
     "     float nDotVP;                                                     \n"
-    "     vec3 L = normalize(gl_ModelViewMatrix*vec4(lightPos, 0.0)).xyz;   \n"
+    "     vec3 L = normalize(osg_ModelViewMatrix*vec4(lightPos, 0.0)).xyz;   \n"
     "     nDotVP = max(0.0, dot(normal, L));                                \n"
     "                                                                       \n"
     "     if (nDotVP > 0.0) {                                               \n"

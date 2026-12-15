@@ -404,9 +404,9 @@ void Texture2D::copyTexImage2D(State& state, int x, int y, int width, int height
     _textureHeight = height;
 
     _numMipmapLevels = 1;
-    if (needHardwareMipMap)
+    if (needHardwareMipMap && hardwareMipMapOn)
     {
-        for(int s=1; s<width || s<height; s <<= 1, ++_numMipmapLevels) {}
+        _numMipmapLevels = Image::computeNumberOfMipmapLevels(std::max(1, width), std::max(1, height), 1);
     }
 
     textureObject = generateAndAssignTextureObject(contextID,GL_TEXTURE_2D,_numMipmapLevels,_internalFormat,_textureWidth,_textureHeight,1,0);

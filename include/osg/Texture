@@ -1204,7 +1204,7 @@ public:
     void setMaxTexturePoolSize(unsigned int size);
     unsigned int getMaxTexturePoolSize() const { return _maxTexturePoolSize; }
 
-    bool hasSpace(unsigned int size) const { return (_currTexturePoolSize+size)<=_maxTexturePoolSize; }
+    bool hasSpace(unsigned int size) const { return _currTexturePoolSize <= _maxTexturePoolSize && size <= _maxTexturePoolSize - _currTexturePoolSize; }
     bool makeSpace(unsigned int size);
 
     osg::ref_ptr<Texture::TextureObject> generateTextureObject(const Texture* texture, GLenum target);
